@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BFV Homomorphic Encryption Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .card {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 20px;
+            margin-bottom: 20px;
+            background-color: #f9f9f9;
+        }
+        .result-box {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 20px;
+            background-color: #eef;
+            display: none;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            margin: 8px 0;
+            display: inline-block;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .loading {
+            display: none;
+            margin-top: 10px;
+        }
+        .info-box {
+            background-color: #e7f3fe;
+            border-left: 6px solid #2196F3;
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <h1>BFV Homomorphic Encryption Demo</h1>
+    <p>This application demonstrates homomorphic encryption using the BFV scheme for privacy-preserving cloud computing.</p>
+    
+    
+    <div class="card">
+        <h2>Step 1: Initialize BFV Encryption</h2>
+        <p>Generate encryption keys and share the public context with the server.</p>
+        <form id="initForm">
+            <label for="server_url_init">Server URL:</label>
+            <input type="text" id="server_url_init" name="server_url" value="http://localhost:5001" required>
+            <button type="submit">Initialize Encryption</button>
+        </form>
+        <div id="initLoading" class="loading">Initializing encryption...</div>
+        <div id="initResult" class="result-box"></div>
+    </div>
+    
+    <div class="card">
+        <h2>Step 2: Process Encrypted Data</h2>
+        <p>Enter comma-separated numbers that will be encrypted and processed on the server.</p>
+        <form id="processForm">
+            <label for="data">Numbers (comma-separated):</label>
+            <input type="text" id="data" name="data" value="125, 234, 156, 183, 295" required>
+            
+            <label for="operation">Operation:</label>
+            <select id="operation" name="operation">
+                <option value="average">Average</option>
+                <option value="sum">Sum</option>
+            </select>
+            
+            <label for="server_url_process">Server URL:</label>
+            <input type="text" id="server_url_process" name="server_url" value="http://localhost:5001" required>
+            
+            <button type="submit">Process Data</button>
+        </form>
+        <div id="processLoading" class="loading">Processing data...</div>
+        <div id="processResult" class="result-box"></div>
+    </div>
+    
+    <script>
+        document.getElementById('initForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const serverUrl = document.getElementById('server_url_init').value;
+            
+            document.getElementById('initLoading').style.display = 'block';
+            document.getElementById('initResult').style.display = 'none';
+            
+            fetch('/initialize', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams({
+                    'server_url': serverUrl
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('initLoading').style.display = 'none';
+                document.getElementById('initResult').style.display = 'block';
+                document.getElementById('initResult').innerHTML = `
+                    <p><strong>Status:</strong> ${data.status}</p>
+                    <p><strong>Message:</strong> ${data.message}</p>
+                `;
+                
+                // Copy the server URL to the process form
+                document.getElementById('server_url_process').value = serverUrl;
+            })
+            .catch(error => {
+                document.getElementById('initLoading').style.display = 'none';
+                document.getElementById('initResult').style.display = 'block';
+                document.getElementById('initResult').innerHTML = `
+                    <p><strong>Error:</strong> ${error.message}</p>
+                `;
+            });
+        });
+        
+        document.getElementById('processForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const data = document.getElementById('data').value;
+            const operation = document.getElementById('operation').value;
+            const serverUrl = document.getElementById('server_url_process').value;
+            
+            document.getElementById('processLoading').style.display = 'block';
+            document.getElementById('processResult').style.display = 'none';
+            
+            fetch('/process', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams({
+                    'data': data,
+                    'operation': operation,
+                    'server_url': serverUrl
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('processLoading').style.display = 'none';
+                document.getElementById('processResult').style.display = 'block';
+                
+                if (data.status === 'success') {
+                    document.getElementById('processResult').innerHTML = `
+                        <p><strong>Status:</strong> ${data.status}</p>
+                        <p><strong>Decrypted Result:</strong> ${data.decrypted_result.toFixed(3)}</p>
+                        <p><strong>True Result (for verification):</strong> ${data.true_result.toFixed(3)}</p>
+                        <p><strong>Difference:</strong> ${data.difference.toFixed(6)}</p>
+                        <p>The computation was performed on encrypted data without revealing the actual values to the server!</p>
+                    `;
+                } else {
+                    document.getElementById('processResult').innerHTML = `
+                        <p><strong>Status:</strong> ${data.status}</p>
+                        <p><strong>Message:</strong> ${data.message}</p>
+                    `;
+                }
+            })
+            .catch(error => {
+                document.getElementById('processLoading').style.display = 'none';
+                document.getElementById('processResult').style.display = 'block';
+                document.getElementById('processResult').innerHTML = `
+                    <p><strong>Error:</strong> ${error.message}</p>
+                `;
+            });
+        });
+    </script>
+</body>
+</html>
